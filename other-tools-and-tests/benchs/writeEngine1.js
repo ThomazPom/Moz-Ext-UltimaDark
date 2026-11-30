@@ -971,7 +971,7 @@
 
                         `<span ` +
                         `data-ud-after-retry ` +
-                        `style="color:#fff">` +
+                        `style="color:#000">` +
                         `retry` +
                         `</span>` +
 
@@ -1000,7 +1000,7 @@
 
                             inlineChanged(
                                 span,
-                                "color:#fff"
+                                "color:#000"
                             ) &&
 
                             noNestedTransform(
@@ -1020,7 +1020,7 @@
                             followingNodeChanged:
                                 inlineChanged(
                                     span,
-                                    "color:#fff"
+                                    "color:#000"
                                 )
                         }
                     };
