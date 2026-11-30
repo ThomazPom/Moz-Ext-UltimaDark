@@ -1509,22 +1509,33 @@ class uDarkC extends uDarkExtended {
 
 
     styles.forEach(astyle => {
-      if (!details || details.hasHashCSP) {
-        if (!astyle.nonce) {
-          astyle.setAttribute("nonce", uDark.byPassCSPNonce);
-        }
-      }
-
-      astyle.p_ud_innerHTML = uDark.edit_str(
-        astyle.innerHTML.unprotect_simple(
-          "ud-tag-ptd-"
-        ),
+      const rawInnerHTML = astyle.innerHTML;
+      const original = rawInnerHTML.unprotect_simple(
+        "ud-tag-ptd-"
+      );
+      const edited = uDark.edit_str(
+        original,
         false,
         false,
         details,
         false,
         options
       );
+
+      if (edited === original) {
+        if (edited !== rawInnerHTML) {
+          astyle.p_ud_innerHTML = edited;
+        }
+        return;
+      }
+
+      if (!details || details.hasHashCSP) {
+        if (!astyle.nonce) {
+          astyle.setAttribute("nonce", uDark.byPassCSPNonce);
+        }
+      }
+
+      astyle.p_ud_innerHTML = edited;
 
       astyle.classList.add(add_class);
     });
@@ -2097,10 +2108,15 @@ class uDarkC extends uDarkExtended {
 
   edit_styles_attributes(parentElement, details, options = {}) {
     parentElement.querySelectorAll("[style]").forEach(astyle => {
-      astyle.setAttribute("style", uDark.edit_str(astyle.getAttribute("style").unprotect_simple("ud-tag-ptd-" /*display:table is a thing*/), false, false, details, false, {
+      const rawStyle = astyle.getAttribute("style");
+      const original = rawStyle.unprotect_simple("ud-tag-ptd-");
+      const edited = uDark.edit_str(original, false, false, details, false, {
         ...options,
         nochunk: true
-      }));
+      });
+      if (edited !== rawStyle) {
+        astyle.setAttribute("style", edited);
+      }
     });
 
   }
@@ -2379,7 +2395,10 @@ class uDarkC extends uDarkExtended {
   edit_str(strO, cssStyleSheet, verifyIntegrity = false, details, options = {}) {
     if (!options || typeof options !== "object") {
       options = {};
+    } else {
+      options = { ...options };
     }
+    options.didEdit = false;
     if (!(typeof strO === "string" || strO instanceof String)) {
       return strO; // Do not edit non string values to avoid errors, web is wide and wild
     }
@@ -2430,6 +2449,9 @@ class uDarkC extends uDarkExtended {
       str = `z{${str}}`;
       cssStyleSheet.p_ud_replaceSync(str);
       uDark.edit_css(cssStyleSheet, details, options);
+      if (!options.didEdit) {
+        return strO;
+      }
       str = cssStyleSheet.cssRules[0].cssText.slice(4, -2);
     } else {
 
@@ -2495,6 +2517,10 @@ class uDarkC extends uDarkExtended {
       }
 
       uDark.edit_css(cssStyleSheet, details, options);
+
+      if (!rejected_str && !options.didEdit) {
+        return strO;
+      }
 
       let rules = [...cssStyleSheet.cssRules];
 
@@ -3020,6 +3046,19 @@ class uDarkC extends uDarkExtended {
       } // Do background regex match
 
     }
+    const hasEditsToCheck =
+      wordingActions.length ||
+      backgroundItems.length ||
+      foregroundFastItems.length ||
+      foregroundComplexItems.length ||
+      variablesItems.length;
+    if (!hasEditsToCheck) {
+      return;
+    }
+
+    const beforeRuleCss =
+      options && !options.didEdit ? cssRule.style.cssText : null;
+
     let disableNamespaceVars = true; // seems promising but not ready yet.
 
     wordingActions.length && uDark.css_properties_wording_action(cssRule.style, wordingActions, details, cssRule, options);
@@ -3053,6 +3092,10 @@ class uDarkC extends uDarkExtended {
         key_prefix: "--ud-bg",
         js_static_transform: uDark.rgba,
       })
+
+    if (beforeRuleCss !== null && cssRule.style.cssText !== beforeRuleCss) {
+      options.didEdit = true;
+    }
 
   }
   edit_cssRules(cssRules, details, options = {}, callBack = uDark.edit_cssProperties) {
