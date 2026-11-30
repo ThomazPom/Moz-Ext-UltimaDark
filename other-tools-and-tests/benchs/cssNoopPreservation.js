@@ -307,6 +307,61 @@
         }
     );
 
+    test(
+        "transformADocumentBackend transforms <template> content without re-scanning outer untouched <style>",
+        () => {
+            const tplColorCss = ".tpl-card { background: #ffffff; color: #000000; }";
+            const tplLayoutCss = ".tpl-grid {\n    display: grid;\n    gap: 8px;\n}";
+            const html = [
+                "<!doctype html><html><head>",
+                `<style id="outer-layout">${layoutCss}</style>`,
+                "</head><body>",
+                `<template id="t1"><style id="tpl-color">${tplColorCss}</style><style id="tpl-layout">${tplLayoutCss}</style></template>`,
+                ...Array.from({ length: 10 }, (_, i) => `<template id="e${i}"><div>${i}</div></template>`),
+                "</body></html>",
+            ].join("");
+            const doc = parseDoc(html);
+            let outerCalls = 0;
+            const origEditStr = UD.edit_str;
+            UD.edit_str = function (...args) {
+                if (args[0] === layoutCss) {
+                    outerCalls++;
+                }
+                return origEditStr.apply(this, args);
+            };
+            try {
+                UD.transformADocumentBackend(
+                    doc.documentElement,
+                    doc,
+                    { dataCount: 1, transientCache: new Map() }
+                );
+            } finally {
+                UD.edit_str = origEditStr;
+            }
+            const outerStyle = doc.getElementById("outer-layout");
+            const t1 = doc.getElementById("t1");
+            const tplColor = t1.content.getElementById("tpl-color");
+            const tplLayout = t1.content.getElementById("tpl-layout");
+
+            return {
+                ok:
+                    outerCalls === 1 &&
+                    outerStyle.textContent === layoutCss &&
+                    !outerStyle.classList.contains("ud-edited-background") &&
+                    tplColor.textContent !== tplColorCss &&
+                    tplColor.classList.contains("ud-edited-background") &&
+                    tplLayout.textContent === tplLayoutCss &&
+                    !tplLayout.classList.contains("ud-edited-background"),
+                details: {
+                    outerCalls,
+                    outerPreserved: outerStyle.textContent === layoutCss,
+                    tplColorEdited: tplColor.textContent !== tplColorCss,
+                    tplLayoutPreserved: tplLayout.textContent === tplLayoutCss,
+                },
+            };
+        }
+    );
+
     const failed = results.filter(r => !r.pass);
     const summary = {
         passed: results.length - failed.length,

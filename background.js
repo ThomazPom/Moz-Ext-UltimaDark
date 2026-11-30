@@ -1811,8 +1811,13 @@ class uDarkC extends uDarkExtended {
 
     if (!details.debugParsing) {
 
+      const subtreeRoot =
+        aDocument === parsedDocument.documentElement
+          ? parsedDocument
+          : aDocument;
+
       const transformedSubtree = uDark.transformDOMSubtree(
-        parsedDocument,
+        subtreeRoot,
         details,
         {
           deferSvgRestore: true,
@@ -1820,13 +1825,17 @@ class uDarkC extends uDarkExtended {
         }
       );
 
-      // 12. Inject custom CSS and dark color scheme if required (only for the first data load)
-      uDark.injectStylesIfNeeded(parsedDocument, details); // Only benefit of this ; avoids page being white on uDark refresh
+      if (subtreeRoot === parsedDocument) {
+        // 12. Inject custom CSS and dark color scheme if required (only for the first data load)
+        uDark.injectStylesIfNeeded(parsedDocument, details); // Only benefit of this ; avoids page being white on uDark refresh
+      }
 
       // 13. Restore the original SVG elements that were temporarily replaced
       uDark.restoreSvgElements(transformedSubtree.svgElements);
 
-      uDark.markUnclosedForms(parsedDocument);
+      if (subtreeRoot === parsedDocument) {
+        uDark.markUnclosedForms(parsedDocument);
+      }
 
     }
 
