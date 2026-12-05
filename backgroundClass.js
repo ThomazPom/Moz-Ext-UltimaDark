@@ -677,6 +677,10 @@ class uDarkExtended extends uDarkExtendedContentScript {
     const matchingExclusions = await uDark.findMatchingTabPatterns(tab, fullExclusionBases);
 
     if (matchingExclusions.length) {
+      if (uDark.shortcutHasProtectedExclusion(url.hostname, targetHost, targetPatterns, matchingExclusions)) {
+        uDark.warn("Shortcut kept an existing exclusion. Edit it in the exclusion list.", targetHost);
+        return;
+      }
       const matchingSet = new Set(matchingExclusions);
       const nextExclusions = exclusions.filter(pattern => {
         const [base, flag] = pattern.split("#ud_");

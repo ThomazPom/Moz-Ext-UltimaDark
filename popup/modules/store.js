@@ -967,10 +967,12 @@ document.addEventListener("alpine:init", () => {
         getShortcutToggleTarget() {
             const site = this.currentSite();
             if (!site?.host) return null;
-            const hostParts = site.host.split('.');
+            const hostname = new URL(site.url).hostname;
+            const hostParts = hostname.split('.');
             const precision = Math.min(Number(this.precisionNumber) || 2, hostParts.length);
             const targetHost = hostParts.slice(-precision).join('.');
             return {
+                hostname,
                 targetHost,
                 patterns: [`*://${targetHost}/*`, `*://*.${targetHost}/*`],
             };
@@ -988,13 +990,26 @@ document.addEventListener("alpine:init", () => {
             });
             return {
                 ...target,
+                protectedExclusion: uDark.shortcutHasProtectedExclusion(target.hostname, target.targetHost, target.patterns, matchingFullExclusions),
                 excludeSite: matchingFullExclusions.length === 0,
                 matchingFullExclusions,
             };
         },
 
+        shortcutExclusionBlocked(plan) {
+            if (!plan) return true;
+            if (!plan.protectedExclusion) return false;
+            showBS5Modal({
+                title: 'Existing exclusion kept',
+                body: 'This site matches an exclusion outside the shortcut’s scope. You can edit that rule in the exclusion list.',
+                okText: 'OK',
+                showCancel: false,
+            });
+            return true;
+        },
+
         async applyReviewedShortcutToggle(plan) {
-            if (!plan) return;
+            if (this.shortcutExclusionBlocked(plan)) return;
             let exclusions = this.exclusionPatterns.split('\n').filter(pattern => pattern.trim());
             let inclusions = this.inclusionPatterns.split('\n').filter(pattern => pattern.trim());
 
@@ -1020,7 +1035,7 @@ document.addEventListener("alpine:init", () => {
 
         reviewShortcutToggle() {
             const plan = this.getReviewedShortcutTogglePlan();
-            if (!plan) return;
+            if (this.shortcutExclusionBlocked(plan)) return;
             const action = plan.excludeSite ? 'exclude' : 'include';
             const changes = plan.excludeSite
                 ? `Add exclusions:<br>${plan.patterns.map(pattern => `<code>${pattern}</code>`).join('<br>')}`

@@ -349,6 +349,13 @@ class uDarkC extends uDarkExtended {
     }, {});
 
   }
+  // A shortcut may only remove the rules for the site being managed.
+  // Even a generated wildcard is inherited when invoked on a child hostname.
+  shortcutHasProtectedExclusion(hostname, targetHost, targetPatterns, matches) {
+    if (!matches.length) return false;
+    if (hostname !== targetHost) return true;
+    return matches.some(pattern => !targetPatterns.includes(pattern.split("#ud_")[0]));
+  }
   getSettings(resolve) {
     browser.storage.local.get(null, function (localRes) {
       Object.assign(uDark.userSettings, localRes);
