@@ -611,7 +611,7 @@
             <div class="d-flex align-items-center gap-2 mb-3">
               <input x-model="newValue" @keyup.enter="$store.app.editInclusionPattern(editing, newValue); editing=null"
                 class="form-control form-control-sm font-monospace" placeholder="Edit pattern..." />
-              <button @click="$store.app.editInclusionPattern(editing, newValue); $store.app.inclusionSearch = ''; editing=null"
+              <button @click="$store.app.editInclusionPattern(editing, newValue); editing=null"
                 class="btn btn-success btn-sm">Save</button>
               <button @click="editing=null" class="btn btn-secondary btn-sm">Cancel</button>
             </div>
