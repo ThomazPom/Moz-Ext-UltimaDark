@@ -84,21 +84,18 @@ const originalTabs = {
   // The two registered worlds can start in either order. Only the isolated
   // world can ask the background which tab owns this document.
   documentGate(frameCSS, topCSS) {
+    this.frameCSS = frameCSS;
+    this.topCSS = topCSS;
     const activate = JSON.stringify("ud-activate-" + crypto.randomUUID());
     const ready = JSON.stringify("ud-ready-" + crypto.randomUUID());
     return {
       isolated: `
         uDarkExtendedContentScript.deferStartup = !uDarkExtendedContentScript.prototype
           .askSynchronousBackground("isParentUDark", true, {}, "enableDocument");
-        if (!uDarkExtendedContentScript.deferStartup) {
-          const sheet = new CSSStyleSheet();
-          sheet.replaceSync(${JSON.stringify(frameCSS)} + (window === window.top ? ${JSON.stringify(topCSS)} : ""));
-          document.adoptedStyleSheets.push(sheet);
-          if (window.world_injection_available) {
-            const activateMain = () => document.dispatchEvent(new Event(${activate}));
-            document.addEventListener(${ready}, activateMain, {once: true});
-            activateMain();
-          }
+        if (!uDarkExtendedContentScript.deferStartup && window.world_injection_available) {
+          const activateMain = () => document.dispatchEvent(new Event(${activate}));
+          document.addEventListener(${ready}, activateMain, {once: true});
+          activateMain();
         }`,
       main: `
         document.addEventListener(${activate}, () => {

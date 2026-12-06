@@ -36,8 +36,16 @@ class Listeners {
     if (param === "enableDocument") {
       uDark.general_cache.delete(mapKey);
       const tabId = mapData?.frameDetails.tabId;
-      const allowed = tabId >= 0 && !originalTabs.ids.has(tabId);
-      return {redirectUrl: `data:application/json,${allowed}`};
+      if (!originalTabs.enabled || tabId == null || tabId < 0 || originalTabs.ids.has(tabId)) {
+        return {redirectUrl: "data:application/json,false"};
+      }
+      const {frameId} = mapData.frameDetails;
+      const code = frameId === 0 ? originalTabs.frameCSS + "\n" + originalTabs.topCSS : originalTabs.frameCSS;
+      return browser.tabs.insertCSS(tabId, {frameId, code, runAt: "document_start", matchAboutBlank: true})
+        .then(() => ({redirectUrl: "data:application/json,true"}), error => {
+          uDark.warn("Could not inject document CSS", error);
+          return {redirectUrl: "data:application/json,false"};
+        });
     }
 
     // switch off CSS if requested
