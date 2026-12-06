@@ -46,11 +46,17 @@ test("marked tabs cannot acquire an early or connected content-script port", () 
   ctx.uDark = Object.assign(Object.create(proto), {connected_cs_ports: {}, info() {}});
   const special = {tabId: 7, frameId: 0};
   const normal = {tabId: 8, frameId: 0};
-  ctx.uDark.setPort(normal, {isWhiteList: true});
-  assert.equal(ctx.uDark.getPort(normal).isWhiteList, true);
-  ctx.uDark.setPort(special, {arrivingSoon: true});
-  assert.equal(ctx.uDark.connected_cs_ports[ctx.uDark.getPortKey(special)], undefined);
-  ctx.uDark.connected_cs_ports[ctx.uDark.getPortKey(special)] = "stale";
+  const listeners = fs.readFileSync(path.join(__dirname, "../../Listeners.js"), "utf8");
+  ctx.browser = {runtime:{getURL: path => path}};
+  const handlers = vm.runInNewContext(listeners + "\nListeners", ctx);
+  ctx.uDark.userSettings = {exclude_regex: /never-match/, embedsInheritanceBehavior: false};
+  for (const details of [normal, special]) {
+    details.url = "https://example.com/";
+    ctx.uDark.setPort(details, {isWhiteList: true}); // Pre-existing placeholder.
+    handlers.setEligibleRequestBeforeDataWL(details);
+    handlers.setEligibleRequestBeforeDataBL(details);
+  }
+  assert.equal(ctx.uDark.getPort(normal).arrivingSoon, true);
   assert.equal(ctx.uDark.getPort(special), undefined);
   let disconnected = false;
   ctx.uDark.portConnected({name:"port-from-cs", sender:{tab:{id:7},frameId:0},

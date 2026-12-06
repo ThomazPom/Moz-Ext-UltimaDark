@@ -876,14 +876,12 @@ class uDarkExtended extends uDarkExtendedContentScript {
     return "port-from-cs-" + details.tabId + "-" + details.frameId
   }
   getPort(details) {
-    if (originalTabs.ids.has(details.tabId)) return;
     return uDark.connected_cs_ports[uDark.getPortKey(details)];
   }
   deletePort(details, moment) {
     delete uDark.connected_cs_ports[uDark.getPortKey(details)];
   }
   setPort(details, port, moment) {
-    if (originalTabs.ids.has(details.tabId)) return;
     uDark.connected_cs_ports[uDark.getPortKey(details)] = port;
   }
   extractCharsetFromHeaders(details, defaultCT = "text/html", defaultCharset = "utf-8") {

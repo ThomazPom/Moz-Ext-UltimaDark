@@ -54,6 +54,7 @@ const originalTabs = {
       return;
     }
     this.ids.add(tab.id);
+    uDark.deletePort({tabId: tab.id, frameId: 0});
     try {
       await browser.tabs.update(tab.id, {url});
     } catch (error) {

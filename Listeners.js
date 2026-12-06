@@ -461,6 +461,11 @@ class Listeners {
 
 
   static setEligibleRequestBeforeDataWL(details) {
+    if (originalTabs.ids.has(details.tabId)) {
+      // The initial about:blank can precede the tab being marked.
+      uDark.deletePort(details);
+      return;
+    }
     if (details.frameId !== 0 && uDark.userSettings.embedsInheritanceBehavior === "inheritFromParent") {
       if (!uDark.getPort({ tabId: details.tabId, frameId: details.parentFrameId })) {
         return
