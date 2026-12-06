@@ -55,6 +55,7 @@ class Listeners {
     // uDark.warn("Image editing complete",details.url.split("#"),event.data.is_photo?"photo": event.data.heuristic);
   }
   static isEligibleResource(details) {
+    if (originalTabs.ids.has(details.tabId)) return false;
     // if(details.tabId == -1 && !details.documentUrl){
     //     console.warn("Preload image (i guess )might cause issues",details);
     // }
@@ -258,6 +259,7 @@ class Listeners {
 
   }
   static editBeforeRequestImage(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     if (details.url.startsWith("https://data-image/?base64IMG=")) {
       const dataUrl = details.url.slice(30);
 
@@ -324,6 +326,7 @@ class Listeners {
     }
   }
   static editOnHeadersReceivedStyleSheet(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     uDark.extractCharsetFromHeaders(details, "text/css")
     uDark.general_cache.set(`request_${details.requestId}_more_details`, details);
 
@@ -451,6 +454,7 @@ class Listeners {
 
 
   static setEligibleRequestBeforeDataWL(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     if (details.frameId !== 0 && uDark.userSettings.embedsInheritanceBehavior === "inheritFromParent") {
       if (!uDark.getPort({ tabId: details.tabId, frameId: details.parentFrameId })) {
         return
@@ -461,6 +465,7 @@ class Listeners {
     uDark.setPort(details, { arrivingSoon: true, isWhiteList: true }, 0);
   }
   static setEligibleRequestBeforeDataBL(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
 
     details.unEligibleRequest = (details.documentUrl || details.url).match(uDark.userSettings.exclude_regex);
     details.eligibleRequest = !details.unEligibleRequest && uDark.getPort(details)?.isWhiteList;
@@ -503,6 +508,7 @@ class Listeners {
 
   }
   static editBeforeData(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     if (details.tabId == -1 && uDark.connected_options_ports_count || uDark.connected_cs_ports["port-from-popup-" + details.tabId]) { // -1 Happens sometimes, like on https://www.youtube.com/ at the time i write this, stackoverflow talks about worker threads
 
       // Here we are covering the needs of the option page: Be able to frame any page

@@ -206,6 +206,7 @@ class uDarkExtended extends uDarkExtendedContentScript {
   }
   async applyListenerSettings(initial) {
     let userSettings = uDark.userSettings;
+    await originalTabs.configure(Boolean(userSettings.originalTabsEnabled));
     initial && Common.appCompat(userSettings);
 
 
@@ -413,49 +414,53 @@ class uDarkExtended extends uDarkExtendedContentScript {
           code: uDark.settingsInContentScriptCSS()
         }], // Forced overrides
       };
-      if (uDark.browserInfo.Mozilla_Firefox >= 128) {
-        contentScript.js[0] = { code: `window.world_injection_available = 1;` }
+      if (userSettings.originalTabsEnabled) {
+        await originalTabs.registerDocumentScripts(contentScript, uDark);
+      } else {
+        if (uDark.browserInfo.Mozilla_Firefox >= 128) {
+          contentScript.js[0] = { code: `window.world_injection_available = 1;` }
+          uDark.registerCS({
+            css: [{
+              code: uDark.inject_css_override_top_only
+            }],
+            allFrames: false
+          });
+
+          uDark.registerCS({
+            js: [
+              {
+                code: `class uDarkExtended{ install(){
+                uDark.userSettings = ${JSON.stringify(uDark.getSafeUserSettings(uDark.userSettings))};
+              }}`
+              },
+              {
+                file: "background.js",
+              },
+              {
+                file: "websitesOverrideScript.js"
+              },
+              {
+                code: `WebsitesOverrideScript.override_website();`
+              }
+            ],
+            world: "MAIN",
+          });
+        }
+
         uDark.registerCS({
           css: [{
             code: uDark.inject_css_override_top_only
           }],
           allFrames: false
         });
-
+        uDark.registerCS(contentScript);
         uDark.registerCS({
-          js: [
-            {
-              code: `class uDarkExtended{ install(){
-              uDark.userSettings = ${JSON.stringify(uDark.getSafeUserSettings(uDark.userSettings))};
-            }}`
-            },
-            {
-              file: "background.js",
-            },
-            {
-              file: "websitesOverrideScript.js"
-            },
-            {
-              code: `WebsitesOverrideScript.override_website();`
-            }
-          ],
-          world: "MAIN",
-        });
+          css: [{
+            code: uDark.inject_css_override_top_only
+          }],
+          allFrames: false
+        }); // Register a default content script, to be able to edit the page before the other one is loaded
       }
-
-      uDark.registerCS({
-        css: [{
-          code: uDark.inject_css_override_top_only
-        }],
-        allFrames: false
-      });
-      uDark.registerCS(contentScript);
-      uDark.registerCS({
-        css: [{
-          code: uDark.inject_css_override_top_only
-        }],
-        allFrames: false
-      }); // Register a default content script, to be able to edit the page before the other one is loaded
 
     } else {
       uDark.info("UD Did not load : ",
@@ -572,6 +577,7 @@ class uDarkExtended extends uDarkExtendedContentScript {
   }
 
   install() {
+    originalTabs.install();
     this.logPrefix = "UD";
     fetch("manifest.json").then(x => x.text()).then(x => JSON.parse(x.replace(/\s+\/\/.+/g, ""))).then(x => {
       uDark.production = x.browser_specific_settings.gecko.id;

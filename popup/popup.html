@@ -175,6 +175,8 @@
               <span class="fw-bold">Include This Site</span>
             </button>
           </div>
+          <button type="button" class="btn btn-outline-secondary w-100 mb-3"
+            x-show="$store.app.originalTabsEnabled" @click="$store.app.openOriginalTab()">Open in a non-UltimaDark tab</button>
           <div class="small text-muted text-center mb-3">
             If a site appears in both lists, the disabled-sites rule takes priority.
           </div>
@@ -691,6 +693,18 @@
     <div class="tab-pane fade" id="tab-pane-settings" role="tabpanel" aria-labelledby="tab-settings">
       <h4 style="color: #ffffff; margin-bottom: 15px;">Extension settings</h4>
 
+      <div class="form-check form-switch mb-4">
+        <input id="original-tabs" type="checkbox" class="form-check-input"
+          x-model="$store.app.originalTabsEnabled" @change="$nextTick(() => $store.app.saveSettings())">
+        <label class="form-check-label" for="original-tabs">Allow non-UltimaDark tabs</label>
+        <div class="form-text">Adds “Open in a non-UltimaDark tab” to the popup and context menu.
+          Only requests from a non-UltimaDark tab get a marker in the standard Cache-Control header:
+          UltimaDark adds no-transform, or changes the case of one letter
+          if it is already present. A server inspecting the header can see the change.
+          While enabled, this option adds Cache-Control to Vary across HTTP responses so Firefox can distinguish
+          the renderings. That affects caching even when you never open one of these tabs, so the option is off
+          by default. Enable it if you expect to use it.</div>
+      </div>
       <!-- Feature Toggles -->
       <div class="mb-4">
 

@@ -6,7 +6,11 @@
   var __getProtoOf = Object.getPrototypeOf;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __commonJS = (cb, mod) => function __require() {
-    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
   };
   var __copyProps = (to2, from2, except, desc) => {
     if (from2 && typeof from2 === "object" || typeof from2 === "function") {
@@ -1404,7 +1408,7 @@
     "node_modules/bootstrap/dist/js/bootstrap.js"(exports, module) {
       (function(global, factory) {
         typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory(require_popper()) : typeof define === "function" && define.amd ? define(["@popperjs/core"], factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, global.bootstrap = factory(global.Popper));
-      })(exports, function(Popper) {
+      })(exports, (function(Popper) {
         "use strict";
         function _interopNamespaceDefault(e) {
           const n = Object.create(null, { [Symbol.toStringTag]: { value: "Module" } });
@@ -5089,7 +5093,7 @@
           Tooltip: Tooltip2
         };
         return index_umd;
-      });
+      }));
     }
   });
 
@@ -5668,10 +5672,10 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   }
   var isDeferringHandlers = false;
   var directiveHandlerStacks = /* @__PURE__ */ new Map();
-  var currentHandlerStackKey = Symbol();
+  var currentHandlerStackKey = /* @__PURE__ */ Symbol();
   function deferHandlingDirectives(callback2) {
     isDeferringHandlers = true;
-    let key = Symbol();
+    let key = /* @__PURE__ */ Symbol();
     currentHandlerStackKey = key;
     directiveHandlerStacks.set(key, []);
     let flushHandlers = () => {
@@ -6799,8 +6803,8 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   var targetMap = /* @__PURE__ */ new WeakMap();
   var effectStack = [];
   var activeEffect;
-  var ITERATE_KEY = Symbol(true ? "iterate" : "");
-  var MAP_KEY_ITERATE_KEY = Symbol(true ? "Map key iterate" : "");
+  var ITERATE_KEY = /* @__PURE__ */ Symbol(true ? "iterate" : "");
+  var MAP_KEY_ITERATE_KEY = /* @__PURE__ */ Symbol(true ? "Map key iterate" : "");
   function isEffect(fn) {
     return fn && fn._isEffect === true;
   }
@@ -9355,14 +9359,14 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return Array.from(set4);
   }
-  var requestAnimFrame = function() {
+  var requestAnimFrame = (function() {
     if (typeof window === "undefined") {
       return function(callback2) {
         return callback2();
       };
     }
     return window.requestAnimationFrame;
-  }();
+  })();
   function throttled(fn, thisArg) {
     let argsToUse = [];
     let ticking = false;
@@ -10919,7 +10923,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return false;
   }
-  var supportsEventListenerOptions = function() {
+  var supportsEventListenerOptions = (function() {
     let passiveSupported = false;
     try {
       const options = {
@@ -10935,7 +10939,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     } catch (e) {
     }
     return passiveSupported;
-  }();
+  })();
   function readUsedSize(element, property) {
     const value = getStyle(element, property);
     const matches = value && value.match(/^(\d+)(\.\d+)?px$/);
@@ -23270,6 +23274,11 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       serviceWorkersEnabled: true,
       autoRefreshOnToggle: false,
       autoRefreshOnAnySettingChange: false,
+      originalTabsEnabled: false,
+      async openOriginalTab() {
+        await browser.runtime.sendMessage("open-original-tab");
+        window.close();
+      },
       headlessShortcutToggleEnabled: false,
       embedsInheritanceBehavior: false,
       // Sync flags (stored in local only, never synced themselves)
