@@ -81,55 +81,32 @@ const originalTabs = {
     });
   },
 
-  async registerDocumentScripts(contentScript, engine) {
-    // URL-based content script registration cannot distinguish two tabs at
-    // the same URL. Keep the normal document_start registration when off.
-    const readSource = file => fetch(browser.runtime.getURL(file)).then(response => {
-      if (!response.ok) throw new Error("Cannot load " + file);
-      return response.text();
-    });
-    const [core, content, overrides] = await Promise.all(
-      ["background.js", "contentScriptClass.js", "websitesOverrideScript.js"].map(readSource));
-    const nativeMainWorld = engine.browserInfo.Mozilla_Firefox >= 128;
-    const activate = JSON.stringify("ud-document-" + crypto.randomUUID());
+  // The two registered worlds can start in either order. Only the isolated
+  // world can ask the background which tab owns this document.
+  documentGate(frameCSS, topCSS) {
+    const activate = JSON.stringify("ud-activate-" + crypto.randomUUID());
     const ready = JSON.stringify("ud-ready-" + crypto.randomUUID());
-
-    if (nativeMainWorld) {
-      // Only safe, public settings enter the page world. The activation event
-      // carries no data and has no access to extension APIs.
-      const settings = JSON.stringify(engine.getSafeUserSettings(engine.userSettings));
-      await engine.registerCS({world: "MAIN", js: [{code: `
+    return {
+      isolated: `
+        uDarkExtendedContentScript.deferStartup = !uDarkExtendedContentScript.prototype
+          .askSynchronousBackground("isParentUDark", true, {}, "enableDocument");
+        if (!uDarkExtendedContentScript.deferStartup) {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(${JSON.stringify(frameCSS)} + (window === window.top ? ${JSON.stringify(topCSS)} : ""));
+          document.adoptedStyleSheets.push(sheet);
+          if (window.world_injection_available) {
+            const activateMain = () => document.dispatchEvent(new Event(${activate}));
+            document.addEventListener(${ready}, activateMain, {once: true});
+            activateMain();
+          }
+        }`,
+      main: `
         document.addEventListener(${activate}, () => {
-          class uDarkExtended { install() { uDark.userSettings = ${settings}; } }
-          ${core}
-          ${overrides}
+          startUltimaDark();
           WebsitesOverrideScript.override_website();
         }, {once: true});
-        document.dispatchEvent(new Event(${ready}));
-      `}]});
-    }
-    const frameCSS = JSON.stringify(contentScript.css[0].code);
-    const topCSS = JSON.stringify(engine.inject_css_override_top_only);
-    await engine.registerCS({js: [{code: `
-      (() => {
-        ${content}
-        const allowed = uDarkExtendedContentScript.prototype.askSynchronousBackground(
-          "isParentUDark", true, {}, "enableDocument");
-        if (!allowed) return;
-        const sheet = new CSSStyleSheet();
-        sheet.replaceSync(${frameCSS} + (window === window.top ? ${topCSS} : ""));
-        document.adoptedStyleSheets.push(sheet);
-        ${nativeMainWorld ? `
-          window.world_injection_available = 1;
-          const activateMain = () => document.dispatchEvent(new Event(${activate}));
-          document.addEventListener(${ready}, activateMain, {once: true});
-          activateMain();
-        ` : overrides}
-        const uDarkExtended = uDarkExtendedContentScript;
-        window.userSettings = ${JSON.stringify(engine.userSettings)};
-        ${core}
-      })();
-    `}]});
+        document.dispatchEvent(new Event(${ready}));`,
+    };
   },
 
   async configure(enabled) {

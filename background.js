@@ -3403,27 +3403,31 @@ class AllLevels {
 
   }
 };
-const uDark = new uDarkC();
-window.uDark = uDark;
+let uDark;
+const startUltimaDark = () => {
+  uDark = new uDarkC();
+  window.uDark = uDark;
 
-const isExtensionPage = document.location.href.startsWith("moz-extension://");
-const isSettingsPage = document.title === "UltimaDark Settings";
+  const isExtensionPage = document.location.href.startsWith("moz-extension://");
+  const isSettingsPage = document.title === "UltimaDark Settings";
 
-if (isExtensionPage && isSettingsPage) {
-  console.log(
-    "Page is UltimaDark Settings, not installing uDark",
-    "Loading a lightweight version"
-  );
+  if (isExtensionPage && isSettingsPage) {
+    console.log(
+      "Page is UltimaDark Settings, not installing uDark",
+      "Loading a lightweight version"
+    );
 
-  uDark.getSettings(settings => {
-    console.log("Loaded settings:", settings);
-  });
-} else {
+    uDark.getSettings(settings => {
+      console.log("Loaded settings:", settings);
+    });
+  } else {
 
-  AllLevels.install();
-  new Promise(resolve => {
-    resolve(uDark.install())
-  }).then((installResult) => {
-    installResult !== false && uDark.keypoint("Installed", window.location.href);
-  });
-}
+    AllLevels.install();
+    new Promise(resolve => {
+      resolve(uDark.install())
+    }).then((installResult) => {
+      installResult !== false && uDark.keypoint("Installed", window.location.href);
+    });
+  }
+};
+if (!uDarkExtended.deferStartup) startUltimaDark();

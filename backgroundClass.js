@@ -393,73 +393,40 @@ class uDarkExtended extends uDarkExtendedContentScript {
       }
 
 
-      let contentScript = {
-        js: [
-          {
-            file: "websitesOverrideScript.js"
-          },
-          {
-            file: "contentScriptClass.js"
-          },
-          {
-            code: `
-                this.uDarkExtended=uDarkExtendedContentScript;
-                window.userSettings = ${JSON.stringify(uDark.userSettings)};`
-          },
-          {
-            file: "background.js",
-          },
-        ], // Forced overrides
-        css: [{
-          code: uDark.settingsInContentScriptCSS()
-        }], // Forced overrides
-      };
-      if (userSettings.originalTabsEnabled) {
-        await originalTabs.registerDocumentScripts(contentScript, uDark);
-      } else {
-        if (uDark.browserInfo.Mozilla_Firefox >= 128) {
-          contentScript.js[0] = { code: `window.world_injection_available = 1;` }
-          uDark.registerCS({
-            css: [{
-              code: uDark.inject_css_override_top_only
-            }],
-            allFrames: false
-          });
+      const frameCSS = uDark.settingsInContentScriptCSS();
+      const gate = userSettings.originalTabsEnabled
+        ? originalTabs.documentGate(frameCSS, uDark.inject_css_override_top_only)
+        : null;
+      const nativeMainWorld = uDark.browserInfo.Mozilla_Firefox >= 128;
 
-          uDark.registerCS({
-            js: [
-              {
-                code: `class uDarkExtended{ install(){
-                uDark.userSettings = ${JSON.stringify(uDark.getSafeUserSettings(uDark.userSettings))};
-              }}`
-              },
-              {
-                file: "background.js",
-              },
-              {
-                file: "websitesOverrideScript.js"
-              },
-              {
-                code: `WebsitesOverrideScript.override_website();`
-              }
-            ],
-            world: "MAIN",
-          });
-        }
-
+      if (nativeMainWorld) {
         uDark.registerCS({
-          css: [{
-            code: uDark.inject_css_override_top_only
-          }],
-          allFrames: false
+          world: "MAIN",
+          js: [
+            {code: `class uDarkExtended {
+              static deferStartup = ${Boolean(gate)};
+              install() { uDark.userSettings = ${JSON.stringify(uDark.getSafeUserSettings(userSettings))}; }
+            }`},
+            {file: "background.js"},
+            {file: "websitesOverrideScript.js"},
+            {code: gate?.main ?? "WebsitesOverrideScript.override_website();"},
+          ],
         });
-        uDark.registerCS(contentScript);
-        uDark.registerCS({
-          css: [{
-            code: uDark.inject_css_override_top_only
-          }],
-          allFrames: false
-        }); // Register a default content script, to be able to edit the page before the other one is loaded
+      }
+
+      uDark.registerCS({
+        js: [
+          nativeMainWorld ? {code: "window.world_injection_available = 1;"} : {file: "websitesOverrideScript.js"},
+          {file: "contentScriptClass.js"},
+          {code: `this.uDarkExtended = uDarkExtendedContentScript;
+            window.userSettings = ${JSON.stringify(userSettings)};
+            ${gate?.isolated ?? ""}`},
+          {file: "background.js"},
+        ],
+        css: gate ? [] : [{code: frameCSS}],
+      });
+      if (!gate) {
+        uDark.registerCS({css: [{code: uDark.inject_css_override_top_only}], allFrames: false});
       }
 
     } else {
