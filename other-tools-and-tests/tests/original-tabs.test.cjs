@@ -38,3 +38,22 @@ test("extend Vary once, preserving existing fields and the wildcard", () => {
   assert.equal(tabs.varyResponse({responseHeaders:[{name:"VARY",value:"*"}]}), undefined);
   assert.equal(tabs.varyResponse({responseHeaders:[]}).responseHeaders[0].value, "Cache-Control");
 });
+
+test("marked tabs cannot acquire an early or connected content-script port", () => {
+  const bg = fs.readFileSync(path.join(__dirname, "../../backgroundClass.js"), "utf8");
+  const ctx = {originalTabs: tabs, uDarkExtendedContentScript: class {}};
+  const proto = vm.runInNewContext(bg + "\nuDarkExtended.prototype", ctx);
+  ctx.uDark = Object.assign(Object.create(proto), {connected_cs_ports: {}, info() {}});
+  const special = {tabId: 7, frameId: 0};
+  const normal = {tabId: 8, frameId: 0};
+  ctx.uDark.setPort(normal, {isWhiteList: true});
+  assert.equal(ctx.uDark.getPort(normal).isWhiteList, true);
+  ctx.uDark.setPort(special, {arrivingSoon: true});
+  assert.equal(ctx.uDark.connected_cs_ports[ctx.uDark.getPortKey(special)], undefined);
+  ctx.uDark.connected_cs_ports[ctx.uDark.getPortKey(special)] = "stale";
+  assert.equal(ctx.uDark.getPort(special), undefined);
+  let disconnected = false;
+  ctx.uDark.portConnected({name:"port-from-cs", sender:{tab:{id:7},frameId:0},
+    disconnect() { disconnected = true; }});
+  assert.equal(disconnected, true);
+});

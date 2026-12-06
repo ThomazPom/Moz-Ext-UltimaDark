@@ -55,7 +55,6 @@ class Listeners {
     // uDark.warn("Image editing complete",details.url.split("#"),event.data.is_photo?"photo": event.data.heuristic);
   }
   static isEligibleResource(details) {
-    if (originalTabs.ids.has(details.tabId)) return false;
     // if(details.tabId == -1 && !details.documentUrl){
     //     console.warn("Preload image (i guess )might cause issues",details);
     // }
@@ -424,6 +423,7 @@ class Listeners {
       /^about:(blank|welcome|studies|protections|privatebrowsing|newtab|loginsimportreport|logins|home|compat|certificate|blank)$/,
 
     registerOrUnregisterInternalPage(details) {
+      if (originalTabs.ids.has(details.tabId)) return;
       // Firefox bug workaround:
       if (details.frameId != 0) {
         return; // We only care about main frames
@@ -454,7 +454,6 @@ class Listeners {
 
 
   static setEligibleRequestBeforeDataWL(details) {
-    if (originalTabs.ids.has(details.tabId)) return;
     if (details.frameId !== 0 && uDark.userSettings.embedsInheritanceBehavior === "inheritFromParent") {
       if (!uDark.getPort({ tabId: details.tabId, frameId: details.parentFrameId })) {
         return
@@ -465,7 +464,6 @@ class Listeners {
     uDark.setPort(details, { arrivingSoon: true, isWhiteList: true }, 0);
   }
   static setEligibleRequestBeforeDataBL(details) {
-    if (originalTabs.ids.has(details.tabId)) return;
 
     details.unEligibleRequest = (details.documentUrl || details.url).match(uDark.userSettings.exclude_regex);
     details.eligibleRequest = !details.unEligibleRequest && uDark.getPort(details)?.isWhiteList;

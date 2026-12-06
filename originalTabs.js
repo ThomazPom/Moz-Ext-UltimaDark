@@ -41,6 +41,9 @@ const originalTabs = {
   },
 
   async open(source, url) {
+    // Existing fresh entries may predate Vary. Wait for the settings update
+    // (including its usual cache flush) before the first special navigation.
+    await uDark.listenerUpdateQueue;
     if (!this.enabled || !source || !/^https?:\/\//i.test(url)) return;
     const options = {windowId: source.windowId, index: source.index + 1,
       openerTabId: source.id, url: "about:blank"};

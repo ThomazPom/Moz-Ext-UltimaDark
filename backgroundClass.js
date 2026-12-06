@@ -206,6 +206,7 @@ class uDarkExtended extends uDarkExtendedContentScript {
   }
   async applyListenerSettings(initial) {
     let userSettings = uDark.userSettings;
+    const originalTabsChanged = originalTabs.enabled !== Boolean(userSettings.originalTabsEnabled);
     await originalTabs.configure(Boolean(userSettings.originalTabsEnabled));
     initial && Common.appCompat(userSettings);
 
@@ -471,7 +472,9 @@ class uDarkExtended extends uDarkExtendedContentScript {
     await Promise.allSettled([...uDark.pendingCSRegistrations]);
 
     browser.webRequest.handlerBehaviorChanged().then(x => uDark.info(`In-memory cache flushed`), error => console.error(`Error: ${error}`));
-    browser.browsingData.removeCache({}).then(x => uDark.info(`Browser cache flushed`), error => console.error(`Error: ${error}`));
+    const cacheFlushed = browser.browsingData.removeCache({});
+    if (originalTabsChanged) await cacheFlushed;
+    else cacheFlushed.catch(error => uDark.warn("Browser cache flush failed", error));
 
   }
   filterContentScript(x) {
@@ -818,19 +821,22 @@ class uDarkExtended extends uDarkExtendedContentScript {
     if (connectedPort.name == "port-from-cs" && connectedPort.sender.tab) {
       // At first, we used exclude_regex here to not register some content scripts, but thent we used it earlier, in the content script registration
 
-      let portKey = `port-from-cs-${connectedPort.sender.tab.id}-${connectedPort.sender.frameId}`
-      let prevport = uDark.connected_cs_ports[portKey]
+      const details = {tabId: connectedPort.sender.tab.id, frameId: connectedPort.sender.frameId};
+      if (originalTabs.ids.has(details.tabId)) {
+        connectedPort.disconnect();
+        return;
+      }
+      let prevport = uDark.getPort(details);
       if (prevport && prevport.parsePageIsDoneAndConnected) {
         prevport.parsePageIsDoneAndConnected(connectedPort);
       }
-      uDark.connected_cs_ports[portKey] = connectedPort;
+      uDark.setPort(details, connectedPort);
       connectedPort.onDisconnect.addListener(disconnectedPort => {
-        let portValue = uDark.connected_cs_ports[portKey]
+        let portValue = uDark.getPort(details);
 
         uDark.info("Disconnected", disconnectedPort.sender.url, disconnectedPort.sender.contextId);
         if (portValue === disconnectedPort) { // If the port is the same, we can delete it, otherwise, we are on a late disconnection, the port is already replaced either by a new one or by one that will arrive soon
-          uDark.info("Deleting", portKey)
-          delete uDark.connected_cs_ports[portKey];
+          uDark.deletePort(details);
 
         }
       });
@@ -871,12 +877,14 @@ class uDarkExtended extends uDarkExtendedContentScript {
     return "port-from-cs-" + details.tabId + "-" + details.frameId
   }
   getPort(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     return uDark.connected_cs_ports[uDark.getPortKey(details)];
   }
   deletePort(details, moment) {
     delete uDark.connected_cs_ports[uDark.getPortKey(details)];
   }
   setPort(details, port, moment) {
+    if (originalTabs.ids.has(details.tabId)) return;
     uDark.connected_cs_ports[uDark.getPortKey(details)] = port;
   }
   extractCharsetFromHeaders(details, defaultCT = "text/html", defaultCharset = "utf-8") {
