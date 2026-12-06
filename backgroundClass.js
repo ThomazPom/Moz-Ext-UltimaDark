@@ -821,10 +821,6 @@ class uDarkExtended extends uDarkExtendedContentScript {
       // At first, we used exclude_regex here to not register some content scripts, but thent we used it earlier, in the content script registration
 
       const details = {tabId: connectedPort.sender.tab.id, frameId: connectedPort.sender.frameId};
-      if (originalTabs.ids.has(details.tabId)) {
-        connectedPort.disconnect();
-        return;
-      }
       let prevport = uDark.getPort(details);
       if (prevport && prevport.parsePageIsDoneAndConnected) {
         prevport.parsePageIsDoneAndConnected(connectedPort);

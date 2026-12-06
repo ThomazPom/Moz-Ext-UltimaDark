@@ -39,7 +39,7 @@ test("extend Vary once, preserving existing fields and the wildcard", () => {
   assert.equal(tabs.varyResponse({responseHeaders:[]}).responseHeaders[0].value, "Cache-Control");
 });
 
-test("marked tabs cannot acquire an early or connected content-script port", () => {
+test("marked tabs are excluded before the provisional port is registered", () => {
   const bg = fs.readFileSync(path.join(__dirname, "../../backgroundClass.js"), "utf8");
   const ctx = {originalTabs: tabs, uDarkExtendedContentScript: class {}};
   const proto = vm.runInNewContext(bg + "\nuDarkExtended.prototype", ctx);
@@ -58,8 +58,4 @@ test("marked tabs cannot acquire an early or connected content-script port", () 
   }
   assert.equal(ctx.uDark.getPort(normal).arrivingSoon, true);
   assert.equal(ctx.uDark.getPort(special), undefined);
-  let disconnected = false;
-  ctx.uDark.portConnected({name:"port-from-cs", sender:{tab:{id:7},frameId:0},
-    disconnect() { disconnected = true; }});
-  assert.equal(disconnected, true);
 });
