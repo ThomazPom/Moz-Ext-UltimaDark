@@ -74,9 +74,6 @@ const originalTabs = {
       return this.open(tab, tab?.url);
     });
     browser.runtime.onMessage.addListener((msg, sender) => {
-      if (msg === "ud-enable-document" && sender.tab) {
-        return Promise.resolve(!this.ids.has(sender.tab.id));
-      }
       if (msg === this.menuId && sender.url?.split("?")[0] === browser.runtime.getURL("popup/popup.html")) {
         return browser.tabs.query({active: true, currentWindow: true}).then(([tab]) => this.open(tab, tab?.url));
       }
@@ -113,7 +110,10 @@ const originalTabs = {
     const frameCSS = JSON.stringify(contentScript.css[0].code);
     const topCSS = JSON.stringify(engine.inject_css_override_top_only);
     await engine.registerCS({js: [{code: `
-      browser.runtime.sendMessage("ud-enable-document").then(allowed => {
+      (() => {
+        ${content}
+        const allowed = uDarkExtendedContentScript.prototype.askSynchronousBackground(
+          "isParentUDark", true, {}, "enableDocument");
         if (!allowed) return;
         const sheet = new CSSStyleSheet();
         sheet.replaceSync(${frameCSS} + (window === window.top ? ${topCSS} : ""));
@@ -124,11 +124,10 @@ const originalTabs = {
           document.addEventListener(${ready}, activateMain, {once: true});
           activateMain();
         ` : overrides}
-        ${content}
         const uDarkExtended = uDarkExtendedContentScript;
         window.userSettings = ${JSON.stringify(engine.userSettings)};
         ${core}
-      });
+      })();
     `}]});
   },
 

@@ -329,8 +329,7 @@ class uDarkExtended extends uDarkExtendedContentScript {
         browser.webNavigation.onBeforeNavigate.addListener(Listeners.fixForFilterResponseDataFirefoxBug.registerOrUnregisterInternalPage);
 
       }
-      if (userSettings.embedsInheritanceBehavior === "inheritFromParent") {
-        uDark.info("Embeds inheritance behavior enabled, registering handlers");
+      if (userSettings.originalTabsEnabled || userSettings.embedsInheritanceBehavior === "inheritFromParent") {
         browser.runtime.onMessage.addListener(Listeners.askSynchronousBgIdHelper);
 
 

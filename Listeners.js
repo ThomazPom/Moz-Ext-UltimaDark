@@ -33,6 +33,13 @@ class Listeners {
     let mapKey = "askSynchronousBG_" + identifer;
     let mapData = uDark.general_cache.get(mapKey);
 
+    if (param === "enableDocument") {
+      uDark.general_cache.delete(mapKey);
+      const tabId = mapData?.frameDetails.tabId;
+      const allowed = tabId >= 0 && !originalTabs.ids.has(tabId);
+      return {redirectUrl: `data:application/json,${allowed}`};
+    }
+
     // switch off CSS if requested
 
     if (mapData) {
