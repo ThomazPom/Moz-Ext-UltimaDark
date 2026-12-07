@@ -206,6 +206,8 @@ class uDarkExtended extends uDarkExtendedContentScript {
   }
   async applyListenerSettings(initial) {
     let userSettings = uDark.userSettings;
+    const originalTabsChanged = originalTabs.enabled !== Boolean(userSettings.originalTabsEnabled);
+    await originalTabs.configure(Boolean(userSettings.originalTabsEnabled));
     initial && Common.appCompat(userSettings);
 
 
@@ -327,8 +329,7 @@ class uDarkExtended extends uDarkExtendedContentScript {
         browser.webNavigation.onBeforeNavigate.addListener(Listeners.fixForFilterResponseDataFirefoxBug.registerOrUnregisterInternalPage);
 
       }
-      if (userSettings.embedsInheritanceBehavior === "inheritFromParent") {
-        uDark.info("Embeds inheritance behavior enabled, registering handlers");
+      if (userSettings.originalTabsEnabled || userSettings.embedsInheritanceBehavior === "inheritFromParent") {
         browser.runtime.onMessage.addListener(Listeners.askSynchronousBgIdHelper);
 
 
@@ -392,70 +393,41 @@ class uDarkExtended extends uDarkExtendedContentScript {
       }
 
 
-      let contentScript = {
-        js: [
-          {
-            file: "websitesOverrideScript.js"
-          },
-          {
-            file: "contentScriptClass.js"
-          },
-          {
-            code: `
-                this.uDarkExtended=uDarkExtendedContentScript;
-                window.userSettings = ${JSON.stringify(uDark.userSettings)};`
-          },
-          {
-            file: "background.js",
-          },
-        ], // Forced overrides
-        css: [{
-          code: uDark.settingsInContentScriptCSS()
-        }], // Forced overrides
-      };
-      if (uDark.browserInfo.Mozilla_Firefox >= 128) {
-        contentScript.js[0] = { code: `window.world_injection_available = 1;` }
-        uDark.registerCS({
-          css: [{
-            code: uDark.inject_css_override_top_only
-          }],
-          allFrames: false
-        });
+      const frameCSS = uDark.settingsInContentScriptCSS();
+      const gate = userSettings.originalTabsEnabled
+        ? originalTabs.documentGate(frameCSS, uDark.inject_css_override_top_only)
+        : null;
+      const nativeMainWorld = uDark.browserInfo.Mozilla_Firefox >= 128;
 
+      if (nativeMainWorld) {
         uDark.registerCS({
-          js: [
-            {
-              code: `class uDarkExtended{ install(){
-              uDark.userSettings = ${JSON.stringify(uDark.getSafeUserSettings(uDark.userSettings))};
-            }}`
-            },
-            {
-              file: "background.js",
-            },
-            {
-              file: "websitesOverrideScript.js"
-            },
-            {
-              code: `WebsitesOverrideScript.override_website();`
-            }
-          ],
           world: "MAIN",
+          js: [
+            {code: `class uDarkExtended {
+              static deferStartup = ${Boolean(gate)};
+              install() { uDark.userSettings = ${JSON.stringify(uDark.getSafeUserSettings(userSettings))}; }
+            }`},
+            {file: "background.js"},
+            {file: "websitesOverrideScript.js"},
+            {code: gate?.main ?? "WebsitesOverrideScript.override_website();"},
+          ],
         });
       }
 
       uDark.registerCS({
-        css: [{
-          code: uDark.inject_css_override_top_only
-        }],
-        allFrames: false
+        js: [
+          nativeMainWorld ? {code: "window.world_injection_available = 1;"} : {file: "websitesOverrideScript.js"},
+          {file: "contentScriptClass.js"},
+          {code: `this.uDarkExtended = uDarkExtendedContentScript;
+            window.userSettings = ${JSON.stringify(userSettings)};
+            ${gate?.isolated ?? ""}`},
+          {file: "background.js"},
+        ],
+        css: gate ? [] : [{code: frameCSS}],
       });
-      uDark.registerCS(contentScript);
-      uDark.registerCS({
-        css: [{
-          code: uDark.inject_css_override_top_only
-        }],
-        allFrames: false
-      }); // Register a default content script, to be able to edit the page before the other one is loaded
+      if (!gate) {
+        uDark.registerCS({css: [{code: uDark.inject_css_override_top_only}], allFrames: false});
+      }
 
     } else {
       uDark.info("UD Did not load : ",
@@ -466,7 +438,9 @@ class uDarkExtended extends uDarkExtendedContentScript {
     await Promise.allSettled([...uDark.pendingCSRegistrations]);
 
     browser.webRequest.handlerBehaviorChanged().then(x => uDark.info(`In-memory cache flushed`), error => console.error(`Error: ${error}`));
-    browser.browsingData.removeCache({}).then(x => uDark.info(`Browser cache flushed`), error => console.error(`Error: ${error}`));
+    const cacheFlushed = browser.browsingData.removeCache({});
+    if (originalTabsChanged) await cacheFlushed;
+    else cacheFlushed.catch(error => uDark.warn("Browser cache flush failed", error));
 
   }
   filterContentScript(x) {
@@ -572,6 +546,7 @@ class uDarkExtended extends uDarkExtendedContentScript {
   }
 
   install() {
+    originalTabs.install();
     this.logPrefix = "UD";
     fetch("manifest.json").then(x => x.text()).then(x => JSON.parse(x.replace(/\s+\/\/.+/g, ""))).then(x => {
       uDark.production = x.browser_specific_settings.gecko.id;
@@ -812,19 +787,18 @@ class uDarkExtended extends uDarkExtendedContentScript {
     if (connectedPort.name == "port-from-cs" && connectedPort.sender.tab) {
       // At first, we used exclude_regex here to not register some content scripts, but thent we used it earlier, in the content script registration
 
-      let portKey = `port-from-cs-${connectedPort.sender.tab.id}-${connectedPort.sender.frameId}`
-      let prevport = uDark.connected_cs_ports[portKey]
+      const details = {tabId: connectedPort.sender.tab.id, frameId: connectedPort.sender.frameId};
+      let prevport = uDark.getPort(details);
       if (prevport && prevport.parsePageIsDoneAndConnected) {
         prevport.parsePageIsDoneAndConnected(connectedPort);
       }
-      uDark.connected_cs_ports[portKey] = connectedPort;
+      uDark.setPort(details, connectedPort);
       connectedPort.onDisconnect.addListener(disconnectedPort => {
-        let portValue = uDark.connected_cs_ports[portKey]
+        let portValue = uDark.getPort(details);
 
         uDark.info("Disconnected", disconnectedPort.sender.url, disconnectedPort.sender.contextId);
         if (portValue === disconnectedPort) { // If the port is the same, we can delete it, otherwise, we are on a late disconnection, the port is already replaced either by a new one or by one that will arrive soon
-          uDark.info("Deleting", portKey)
-          delete uDark.connected_cs_ports[portKey];
+          uDark.deletePort(details);
 
         }
       });

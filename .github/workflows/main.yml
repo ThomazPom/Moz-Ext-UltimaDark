@@ -27,6 +27,7 @@ jobs:
         entities.json
         uDarkEncoder.js
         icons/
+        originalTabs.js
         Listeners.js
         contentScriptClass.js
         websitesOverrideScript.js

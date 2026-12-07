@@ -33,6 +33,21 @@ class Listeners {
     let mapKey = "askSynchronousBG_" + identifer;
     let mapData = uDark.general_cache.get(mapKey);
 
+    if (param === "enableDocument") {
+      uDark.general_cache.delete(mapKey);
+      const tabId = mapData?.frameDetails.tabId;
+      if (!originalTabs.enabled || tabId == null || tabId < 0 || originalTabs.ids.has(tabId)) {
+        return {redirectUrl: "data:application/json,false"};
+      }
+      const {frameId} = mapData.frameDetails;
+      const code = frameId === 0 ? originalTabs.frameCSS + "\n" + originalTabs.topCSS : originalTabs.frameCSS;
+      return browser.tabs.insertCSS(tabId, {frameId, code, runAt: "document_start", matchAboutBlank: true})
+        .then(() => ({redirectUrl: "data:application/json,true"}), error => {
+          uDark.warn("Could not inject document CSS", error);
+          return {redirectUrl: "data:application/json,false"};
+        });
+    }
+
     // switch off CSS if requested
 
     if (mapData) {
@@ -258,6 +273,7 @@ class Listeners {
 
   }
   static editBeforeRequestImage(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     if (details.url.startsWith("https://data-image/?base64IMG=")) {
       const dataUrl = details.url.slice(30);
 
@@ -324,6 +340,7 @@ class Listeners {
     }
   }
   static editOnHeadersReceivedStyleSheet(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     uDark.extractCharsetFromHeaders(details, "text/css")
     uDark.general_cache.set(`request_${details.requestId}_more_details`, details);
 
@@ -421,6 +438,7 @@ class Listeners {
       /^about:(blank|welcome|studies|protections|privatebrowsing|newtab|loginsimportreport|logins|home|compat|certificate|blank)$/,
 
     registerOrUnregisterInternalPage(details) {
+      if (originalTabs.ids.has(details.tabId)) return;
       // Firefox bug workaround:
       if (details.frameId != 0) {
         return; // We only care about main frames
@@ -451,6 +469,11 @@ class Listeners {
 
 
   static setEligibleRequestBeforeDataWL(details) {
+    if (originalTabs.ids.has(details.tabId)) {
+      // The initial about:blank can precede the tab being marked.
+      uDark.deletePort(details);
+      return;
+    }
     if (details.frameId !== 0 && uDark.userSettings.embedsInheritanceBehavior === "inheritFromParent") {
       if (!uDark.getPort({ tabId: details.tabId, frameId: details.parentFrameId })) {
         return
@@ -503,6 +526,7 @@ class Listeners {
 
   }
   static editBeforeData(details) {
+    if (originalTabs.ids.has(details.tabId)) return;
     if (details.tabId == -1 && uDark.connected_options_ports_count || uDark.connected_cs_ports["port-from-popup-" + details.tabId]) { // -1 Happens sometimes, like on https://www.youtube.com/ at the time i write this, stackoverflow talks about worker threads
 
       // Here we are covering the needs of the option page: Be able to frame any page

@@ -95,6 +95,11 @@ document.addEventListener("alpine:init", () => {
         serviceWorkersEnabled: true,
         autoRefreshOnToggle: false,
         autoRefreshOnAnySettingChange: false,
+        originalTabsEnabled: false,
+        async openOriginalTab() {
+            await browser.runtime.sendMessage("open-original-tab");
+            window.close();
+        },
         headlessShortcutToggleEnabled: false,
         embedsInheritanceBehavior: false,
 

@@ -22,6 +22,7 @@
   ],
   
   "commands": {
+    "open-original-tab": {"description": "Open in a non-UltimaDark tab"},
     "toggle-site": {
       "suggested_key": {
         "default": "Ctrl+Shift+U",
@@ -40,6 +41,7 @@
     
   },  
   "permissions": [
+    "menus", "cookies",
     "scripting","tabs","browsingData","webNavigation", "webRequest", "webRequestBlocking","storage","unlimitedStorage","tabHide","webRequestFilterResponse"
   ]
   ,
@@ -51,7 +53,7 @@
     "default_popup": "popup/popup.html?mode=uDark-popup"
   },
   "background": {
-    "scripts": ["fakeContentScriptClass.js","backgroundClass.js","Listeners.js","background.js","uDarkEncoder.js"]
+    "scripts": ["originalTabs.js", "fakeContentScriptClass.js","backgroundClass.js","Listeners.js","background.js","uDarkEncoder.js"]
   }
   
   
